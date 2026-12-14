@@ -13,6 +13,7 @@ Workflow (TDD Ping-Pong):
 import pytest
 import requests
 from campuspay.exceptions import (
+    AccountNotFoundError,
     InsufficientFundsError,
     MissingApiKeyError,
     NotificationFailedError,
@@ -143,3 +144,50 @@ def test_pay_with_discount_insufficient_funds_raises(monkeypatch, funded_repo):
         service.pay_with_discount("bob.epita", 5000, "Computer monitor")
 
     assert funded_repo.get_wallet("bob.epita").balance_cents == 2000
+
+
+# ==============================================================================
+# Cycle 4: Edge Cases & Coverage Hardening
+# ==============================================================================
+
+def test_notification_timeout_handled(monkeypatch, empty_repo):
+    """Verify that a request timeout is caught and wrapped in NotificationFailedError."""
+    monkeypatch.setenv("CAMPUSPAY_API_KEY", "test_key")
+
+    def fake_timeout_post(url, headers, json, timeout):
+        raise requests.exceptions.Timeout("Gateway timed out")
+
+    monkeypatch.setattr(requests, "post", fake_timeout_post)
+
+    service = PaymentService(empty_repo)
+    with pytest.raises(NotificationFailedError, match="Failed to reach notification gateway"):
+        service.send_payment_notification("alice.epita", 1000, "Coffee")
+
+
+def test_notification_empty_api_key_raises(monkeypatch, empty_repo):
+    """Verify that an empty CAMPUSPAY_API_KEY is treated as missing."""
+    monkeypatch.setenv("CAMPUSPAY_API_KEY", "")
+    service = PaymentService(empty_repo)
+
+    with pytest.raises(MissingApiKeyError):
+        service.send_payment_notification("alice.epita", 1000, "Coffee")
+
+
+def test_pay_with_discount_unknown_student_raises(monkeypatch, funded_repo):
+    """Verify that paying for an unregistered student raises AccountNotFoundError."""
+    monkeypatch.setenv("CAMPUSPAY_API_KEY", "test_key")
+    service = PaymentService(funded_repo)
+
+    with pytest.raises(AccountNotFoundError):
+        service.pay_with_discount("ghost.user", 1000, "Coffee")
+
+
+def test_pay_with_discount_negative_amount_raises(monkeypatch, funded_repo):
+    """Verify that a negative purchase amount raises ValueError without touching the wallet."""
+    monkeypatch.setenv("CAMPUSPAY_API_KEY", "test_key")
+    service = PaymentService(funded_repo)
+
+    with pytest.raises(ValueError, match="negative"):
+        service.pay_with_discount("alice.epita", -100, "Refund")
+
+    assert funded_repo.get_wallet("alice.epita").balance_cents == 5000

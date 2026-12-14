@@ -1,19 +1,33 @@
 [project]
-name = "tdd-lab"
+name = "campuspay"
 version = "0.1.0"
-description = "Add your description here"
+description = "CampusPay - EPITA Engineering Tools (CM3) TDD Relay Lab"
+authors = [{ name = "Ismail Lachheb", email = "ismail.lachheb@epita.fr" }]
 readme = "README.md"
-authors = [
-    { name = "tole-corne", email = "hamadourachid89@gmail.com" }
-]
-requires-python = ">=3.15"
+requires-python = ">=3.10"
 dependencies = [
-    "pytest>=9.2.0",
+    "requests>=2.28.0",
 ]
 
-[project.scripts]
-tdd-lab = "tdd_lab:main"
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+]
 
 [build-system]
-requires = ["uv_build>=0.13.6,<0.14.0"]
-build-backend = "uv_build"
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-v --strict-markers"
+
+[tool.coverage.run]
+source = ["src/campuspay"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 85
